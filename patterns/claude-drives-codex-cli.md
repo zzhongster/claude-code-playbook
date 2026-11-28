@@ -18,7 +18,7 @@ Claude 当协调位，用 `codex exec` 非交互地把「写代码」和「只�
 |---|---|---|
 | ① 只读冷审 / 调研 | `$CODEX exec -s read-only -C <wt> --json -o out.md - < prompt.md` | 每轮开**新会话**，别续接写代码的那个会话，否则上下文就不冷了 |
 | ② 写代码 | `$CODEX exec -s workspace-write -C <wt> --json -o out.md - < prompt.md` | 在 Claude 建好的独立 worktree 里跑；**它提交不了**（见坑 1），提交由 Claude 做 |
-| ③ 续写 / 回修 | `$CODEX exec --json -o out.md resume <thread_id> - < prompt.md` | 沙箱档位**沿用原会话**（只读会话续接后仍写不了），`resume` 不收 `-s`/`-C`；**必须在原目录跑**（默认按 cwd 过滤会话）；exec 级参数如 `--skip-git-repo-check` 要写在 `resume` **前面** |
+| ③ 续写 / 回修 | `$CODEX exec -c sandbox_mode="workspace-write" --json -o out.md resume <thread_id> - < prompt.md` | ⚠️ **沙箱档位不沿用原会话**（0.171 实测，1129）：原会话是 `workspace-write`，续接时不写 `-c sandbox_mode=…` 就落回只读，Codex 写文件报 `PermissionError`（如 `.codex-write-probe`），却照样 `exit=0 status=completed`、交回一份「改不了」的报告——两轮回修就这么白跑。要联网再加 `-c sandbox_workspace_write.network_access=true`。`resume` 不收 `-s`/`-C`，档位只能用 `-c` 给；**必须在原目录跑**（默认按 cwd 过滤会话）；exec 级参数如 `--skip-git-repo-check` 要写在 `resume` **前面** |
 | ④ 定向复核 | 同 ①，新会话 | prompt 只给「上一轮红项清单 + 修订 diff」，问两件事：每条闭合了没有，有没有引出新矛盾 |
 
 `thread_id` 从 `--json` 事件流的第一行 `{"type":"thread.started","thread_id":"…"}` 里取。续接后 `thread_id` 不变。
@@ -40,7 +40,7 @@ git -C "$dir" rev-parse --git-dir >/dev/null 2>&1 || common=(--skip-git-repo-che
 case $mode in
   ro)     "$CODEX" exec -s read-only       -C "$dir" "${common[@]}" - ;;
   rw)     "$CODEX" exec -s workspace-write -C "$dir" "${common[@]}" - ;;
-  resume) "$CODEX" exec "${common[@]}" resume "$tid" - ;;
+  resume) "$CODEX" exec -c sandbox_mode="workspace-write" "${common[@]}" resume "$tid" - ;;  # 不写这个 -c 会落回只读（0.171）
   *) echo "exit=2 status=bad_mode" > "$out/DONE"; exit 2 ;;
 esac < "$prompt" > "$out/events.jsonl" 2> "$out/err.log"
 rc=$?
@@ -51,7 +51,7 @@ echo "exit=$rc status=${st:-none}" > "$out/DONE"
 exit $rc
 ```
 
-实测结果（0.166，1124）：只读、可写、续接三条路径都是 `exit=0 status=completed`；模型不可用是 `exit=1`、`turn.failed`、**不生成 out.md**；二进制路径错是 `exit=127 status=none`；目录不存在是 `exit=2 status=bad_dir`。
+实测结果（0.166，1124）：只读、可写、续接三条路径都是 `exit=0 status=completed`（⚠️ 续接那条当时只验了「跑得完」，没验「写得进」；1129 在 0.171 上发现不加 `-c sandbox_mode` 写不进，见表 ③）；模型不可用是 `exit=1`、`turn.failed`、**不生成 out.md**；二进制路径错是 `exit=127 status=none`；目录不存在是 `exit=2 status=bad_dir`。
 
 ### 后台跑，等结束标记
 
