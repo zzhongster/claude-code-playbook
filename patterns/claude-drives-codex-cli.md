@@ -128,6 +128,7 @@ Codex 拿不到 Claude 的会话上下文，也读不到 Claude 的 hook。promp
 
 ## 相关
 
+- [claude-plans-codex-executes-three-sessions](claude-plans-codex-executes-three-sessions.md)：分工原则——Claude 定方案，Codex 分开发、冷审、测试三个会话执行
 - [fresh-context-cold-review-before-pr](fresh-context-cold-review-before-pr.md)：冷审为什么要干净上下文
 - [whole-branch-review-catches-emergent-defects](whole-branch-review-catches-emergent-defects.md)
 - [cross-project-task-handoff](cross-project-task-handoff.md)
