@@ -63,7 +63,7 @@ exit $rc
 
 ### 执行机上的派活队列：开发、冷审、测试三会话（1129 起）
 
-分工原则见 [claude-plans-codex-executes-three-sessions](claude-plans-codex-executes-three-sessions.md)。下面是落在执行机上的那份队列脚本，`~/tt-exec/queue/tt-queue.sh` v3。1129 起 air、mini 两台用同一份脚本，各机的 `config`（codex 路径、负载上限）保持各自的实况。
+分工原则见 [claude-plans-codex-executes-three-sessions](claude-plans-codex-executes-three-sessions.md)。下面是落在执行机上的那份队列脚本，`~/tt-exec/queue/tt-queue.sh` v3。1129 起 air、mini 两台用同一份脚本（两台 md5 一致），各机的 `config`（codex 路径、负载上限）保持各自的实况。切换当晚两台各在线上队列跑了一张演练卡：三个会话的 thread_id 互不相同，三棵工作树也互不相同。协调位 ssh 上去亲手跑了测试，air 是 1 个文件 21 条全过，mini 是 1 个文件 18 条全过。mini 那次等 `running/` 空等了 33 分钟。
 
 **一张卡怎么走**
 
@@ -87,6 +87,7 @@ tt-enqueue.sh <卡号>
     && tree=$(GIT_INDEX_FILE=$idx git -C "$W" write-tree) && git -C "$W" commit-tree "$tree" -p "$H" -m 快照
   ```
   执行机上没配 git 身份（mini 的 `user.name` 是空的），就用 `GIT_AUTHOR_*` / `GIT_COMMITTER_*` 环境变量给，不改机器的全局配置。
+- **快照要能重打。** 同一轮重新入队（转人工后、done 后只冷审复审）时轮次不变，可开发树内容已经变了。只看「这一轮有没有快照」就会让冷审和测试审到旧内容。所以每次起冷审或测试前，都拿开发树当前的 tree 和已有快照的 tree 比，不同就重打。测试提交放回开发树前也要核两件事：它是基于当前快照打的；开发树里还没放过。不核的话，重复 apply 会失败，被误判成转人工（1129 第二轮假演练专门测过这几种）。
 - **冷审树和测试树从快照检出，再 `git reset <开发起点>`。** HEAD 退回开发的起点，工作区留快照内容，于是 `git diff HEAD` 加上未跟踪文件，正好就是开发的改动，冷审提示词几乎不用改。下一轮先 `reset --hard && clean -fd`，再检出新快照。`node_modules` 是忽略文件，`clean` 不会删掉，复装很快。
 - **测试会话只许写测试文件，这一条做不成硬限制**，所以用两道：提示词里写明，事后由队列查 diff。模式放在 `config` 的 `TESTPAT` 里，默认是 `.test/.spec` 文件，加上 `__tests__/`、`__fixtures__/`、`fixtures/`、`__snapshots__/`、`e2e/` 几个目录。动了模式以外的任何一个文件，整轮判红、转人工，越界的提交留在 `refs/tt/<卡号>/test-r<轮>` 供人看。
 - **回修每轮起一个新的开发会话**（沿用老队列的做法），红项靠追加进 `TASK.md` 传过去，测试会话写的失败用例已经由队列放进开发树。所以队列里不需要配方 ③ 的 `resume`；手工派活、想续接同一个开发会话时才用它。
@@ -108,6 +109,7 @@ tt-enqueue.sh <卡号>
 
 - 守护进程是裸起的长跑 bash，原地改它正在读的文件会读到半新半旧的内容，而且它每轮都重读 `config`、每次起冷审都重读提示词。新提示词换新文件名，新脚本放旁边，切换时 `cp` 出备份再 `mv` 替换，然后重启守护进程。
 - 先在一份独立的队列目录里起第二个实例试（`TT_Q=<目录> bash tt-queue.sh`），`config` 里把 `CODEX` 换成假脚本，几分钟就能把通过、红项回流、修满转人工、守卫判红、接手半程卡这五条分支各跑一遍，再换真 codex 跑一张小演练卡。
+- 老守护进程收完一张卡，同一轮就会派出下一张，所以只要 `pending` 不空，从外面几乎看不到 `running/` 为空的时候。机器一直忙的话，切换可能要等很久；实在要切，先问派活的各线能不能放 `STOP` 排空。
 - 切换要等 `running/` 空：等它空的那一刻再放 `STOP`，不打断任何在跑的卡，`pending` 也只憋住半分钟。1129 的切换脚本是 `~/tt-exec/queue/staging/tt-swap-1129.sh`。
 - 重启守护进程要 `nohup … </dev/null >/dev/null 2>&1 &`，不然它会跟着 ssh 会话一起退出，所有线的等待循环都会静默挂住。起完断开 ssh，再用 `tt-queue-status.sh` 确认 `alive=1`。
 
@@ -163,7 +165,7 @@ Codex 拿不到 Claude 的会话上下文，也读不到 Claude 的 hook。promp
 | 9 | 仓库的 `.codex/hooks.json` 未提交时，worktree 里的 PreToolUse hook 一道都不响；hook 脚本依赖 `CLAUDE_PROJECT_DIR` | 外部 agent 的产出只能靠 git pre-commit、CI 必需检查和 Claude 冷核兜底 | 1027 观察，**1124 未复核** |
 | 10 | Codex 在跑时机器忙，带墙钟预算的测试会超时，main 基线同样红 | 判红前先跑 main 基线对照 | 1118 归档 |
 | 11 | stderr 里有大量无关报错（某个 skill 缺 frontmatter、某个 MCP 要 OAuth），不影响结果 | 判成败看 `DONE` 和 events，不看 err.log 有没有 ERROR | 1124 实测 |
-| 12 | 转人工后重新入队（直接 `touch pending/<卡号>`），旧的 `failed/<卡号>` 要等守护进程出队那一刻才删；名额满的时候这段要等好几分钟。这期间起的等待循环会立刻撞上旧标记返回，真结果出来时已经没人在等，看上去就是「后台等结果的任务断了、没收到通知」 | 用 `tt-enqueue.sh`，入队时先删旧标记和旧结果 | 1129 查队列日志（1448、1426、1427、1376social 都是转人工后几分钟内重新入队） |
+| 12 | 转人工后重新入队（直接 `touch pending/<卡号>`），旧的 `failed/<卡号>` 要等守护进程出队那一刻才删；名额满的时候这段要等好几分钟。这期间起的等待循环会立刻撞上旧标记返回，真结果出来时已经没人在等，看上去就是「后台等结果的任务断了、没收到通知」 | 用 `tt-enqueue.sh`，入队时先删旧标记和旧结果 | 1129 从队列日志的时间推出来的：1448、1426、1427、1376social 都是转人工后几分钟内又重新入队。这是最可能的原因，但还没有对上一次具体的通知丢失 |
 | 13 | 重新入队不清 `ROUND`，轮数已经超过 `MAXFIX` 的卡只审一轮就再次转人工，日志里「第 3 轮…修满 2 轮仍红」一再出现，修复循环形同虚设 | `tt-enqueue.sh` 记下入队时的轮次 `ROUND0`，上限按「本次入队起修了几轮」算 | 同上 |
 | 14 | 等待循环把 `RESULT` 存在当完成：开发一结束就写 `ok:…`，这时冷审还没开始；还有一类是拿 `ls a b` 的输出是否为空判断两个目录都空，可 `ls` 列多个目录时总会打印目录名标题，所以永远不空，循环永远不返回 | 只认 `done/`、`failed/`；判目录空用 `ls 目录 \| grep -c .` 逐个判 | 1129，前一条见子会话的等待命令，后一条是本次演练自己踩的 |
 
