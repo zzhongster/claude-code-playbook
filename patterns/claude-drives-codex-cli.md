@@ -104,6 +104,7 @@ tt-enqueue.sh <卡号>
     'ls ~/tt-exec/queue/done ~/tt-exec/queue/failed | grep -qx <卡号>'; do sleep 60; done
   ```
   别把 `RESULT` 文件「存在」当完成（坑 14）；ssh 必须带 `BatchMode` 和 `ConnectTimeout`，否则一次卡住的连接会让等待循环永远不返回。
+- **`prompt.txt` 每轮都复用，转人工后重新入队时要改成通用写法**，比如「读 TASK.md 全文，修末尾各退回节和验收方裁定里的全部 🔴」。不要写成「只修上一轮那几条」。队列每轮会把新红项追加进 TASK，但开发会话照 prompt 办：1129 有张卡的 prompt 写了「只修那两条」，其余红项连续三轮都标着「没修」，最后修满轮数转了人工。
 
 **改队列脚本本身**
 
