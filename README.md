@@ -62,6 +62,8 @@ claude-code-playbook/
 | [人类可读文案就是 API](patterns/user-facing-copy-is-machine-contract.md) | 下游一旦用文案前缀做重试/熔断/计费判断，「给人看的提示语」就变成机器契约，改措辞=改 API 签名；识别后三件事：测试逐字钉死、写进项目红线文档、承诺变更前知会下游 |
 
 ### Anti-patterns — 反模式
+| [多语种通用 Prompt 写死单一语种词例导致跨语种污染](anti-patterns/multilingual-prompt-example-leakage.md) | 在 9 语种共用 `SYSTEM_TEMPLATE` 里写 `(French: échanger)` 修法语词误用，49 条 `gpt-5.4-mini` 实测德语样本蹦出法语 `échanger`；轻量模型把括号外语示例当推荐词表跨语种抄。共用模板只写语言无关原则，单语种词例下沉到按 `send_language` 门控的校验器反馈 |
+| [ssh 远程调用 codex exec 未闭合 stdin 导致静默挂起](anti-patterns/ssh-codex-exec-stdin-hang.md) | `ssh host 'codex exec ... "$(cat PROMPT.md)"'` 通道非 TTY 且未关 stdin，日志卡在 `Reading additional input from stdin...` 静默挂起，展开长 prompt 还会撞英文撇号引号错。一律用 `ssh -n` + 远端文件 `- < PROMPT.md` 重定向 |
 | [设计对比稿漏画规格强制的焦点环](anti-patterns/design-mock-omits-spec-forced-focus-ring.md) | 「改后」对比稿只画了想要的一圈细线，漏了规格强制的 `:focus-visible` 外侧 2px 轮廓；文本框被鼠标点中也命中 `:focus-visible`，上线即两圈，多返工两批。对比稿先把规格强制的交互层画进去，再画想加的效果；收口写法：轮廓 `outline-offset: -1px` 压边、聚焦边框透明 |
 | [往外偏的焦点轮廓在会裁边的容器和表格里出问题](anti-patterns/outward-focus-ring-clipped-in-overflow-and-tables.md) | `outline-offset: 2px` 在 `overflow-hidden` 浮层里被裁成「选中项下面一道线」、在表格焦点格上压出表格线与行高亮叠成两层、贴上沿的搜索框被切。改 `-2px` 往里缩；浮层选项改用底色分三态时要实算对比度（深色首版 1.01:1 又返工一批） |
 | [管道喂命令改网络设备配置](anti-patterns/piped-cli-script-for-network-device-changes.md) | `{echo; sleep} | ssh -tt` 看不到返回：`Error:` 后照跑、预埋的 `y` 替你确认了没预料到的「删除地址池」、输错一次密码整批命令被吞。华为 S300 扩 DHCP 时旧接口池被删、新全局池为空。只读巡检可用管道，变更改为分步粘贴 + `read_terminal` 核对或 expect 逐条匹配；附代理 TUN 让端口扫描「全开」的误判 |
