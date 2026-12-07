@@ -144,6 +144,8 @@ claude-code-playbook/
 | [共用表格只管骨架，单元格散在各页](anti-patterns/shared-grid-skeleton-only-cells-per-page.md) | DataGrid 只负责行、键盘、列宽，单元格长相（标题 + 副标、分布条、时间）和表底提示条由各页自己写、自己挂 ⇒ 「对齐原型」退化成逐页改，横切包改了组件、调用方没换，负责人看到的还是旧表。正确顺序：**先补全基础组件**（全站一致的东西内建、按能力自动生成；一套标准单元格；声明式列定义），**再逐页只换组件**，并用机器检查拦住页面里手写的单元格样式；验收以页面截图为准，不以「组件已存在」为准 |
 | [上下文压缩丢了「往哪派活」的约定](anti-patterns/compaction-drops-dispatch-convention.md) | 协调会话原本把写代码的活派到两台执行机，压缩后摘要只留「在做什么」不留「往哪派」，整天退回开本机会话，执行机闲置、IP 变了、运行时丢了都没人发现。派活约定当场落持久记忆；连接写 `.local` 机器名不写 IP；派前体检；用户问「怎么不用 X 了」先搜自己的对话记录 |
 | [角色夹具坏了，三种角色的用例照样全绿](anti-patterns/role-fixture-silently-collapses-to-no-role.md) | 夹具 id 少一位，服务端解析身份抛错后兜底成「无角色」，三种角色渲染成同一个页面；每个角色只断言共有内容，所以整组一直全绿，直到一条断言第一次依赖角色才红。按角色分支的用例至少要一条「不同角色看到的不一样」的断言；用例开头先断言角色本身；id 用产品的生成函数造 |
+| [业务校验里用 `NODE_ENV === "test"` 放行夹具，在 E2E 生产构建下被常量折叠](anti-patterns/node-env-test-branch-folded-in-e2e-build.md) | 域名校验用 `process.env.NODE_ENV === "test"` 放行 `.example`，Vitest 全绿，`next build && next start` 的 Playwright E2E 把它常量折叠为 `false`，一举打挂 5 个 E2E shard；二次修又漏了全仓 135 处 `.test` 种子并误把真实 ICANN gTLD `.inc`/`.ltd` 拉黑。禁止业务校验按 `NODE_ENV` 分叉，先扫全仓 E2E 夹具后缀再用生产构建实跑 |
+| [共享包用 `readFileSync(new URL("./data.dat", import.meta.url))` 在 Next.js 服务端打包必炸 500](anti-patterns/new-url-import-meta-rewritten-by-nextjs-server-bundle.md) | 共享包直传 `new URL("./public_suffix_list.dat", import.meta.url)` 给 `readFileSync`，Node/Vitest/Worker 正常，Next.js 服务端打包改写成假 URL 导致接口 100% 返 500；直接删掉又触发 Worker AST 资产门空集哨兵退出码 2。保留静态 `new URL` 供资产门识别，先校验 `protocol === "file:"` 再 `fileURLToPath`，失败回退到祖先目录 `packages/shared/` 并在缓存前校验规则条数门槛 |
 
 ### Experiments — 对比实验
 
