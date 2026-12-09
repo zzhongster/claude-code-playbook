@@ -151,6 +151,7 @@ claude-code-playbook/
 
 | 文档 | 实验内容 |
 |------|---------|
+| [高约束多语种社交短文案：同模型降温到 0.2 反杀贵 9 倍的强模型](experiments/2026-11-30-social-copy-temp-02-vs-sonnet5.md) | 49 条 9 语种同批样本三臂双盲评测：prompt 调四版卡在 3.51，把 `gpt-5.4-mini` 温度从 `0.7` 降到 `0.2` 零涨价飙到 **3.98 / 5.00**（4–5 分 75.5%、p95 反降 7%），全面反杀贵 9.2×、慢 6.7× 的 `claude-sonnet-5 @ 0.3`（3.69，3 条 1 分全是无依据脑补）。规则密集+严禁越界的短文案先测降温再换贵模型 |
 | [长会话里协调位（Claude）和执行位（Codex）谁更耗 token](experiments/2026-11-28-long-claude-session-vs-codex-token-cost.md) | Codex 每批开发 + 冷审 50～80 万（四批 ≥214 万，开发日志被覆盖是下限）；同一 Claude 协调会话上下文 77 万、每步重读，一批验收累计千万级，高两个数量级。派活省的是写码那部分，协调位贵在会话长：到断点就写交接换新会话 |
 | [Skill vs Pipeline 全量对比](experiments/2026-03-12-skill-vs-pipeline.md) | 4 种架构方案的完整数据 |
 | [遗留系统图谱证据门禁](experiments/2026-09-01-legacy-atlas-evidence-gates.md) | 4,314 个源码输入 + 实库 + Windows 状态机的结构/运行双门禁实验 |
