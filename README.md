@@ -149,6 +149,8 @@ claude-code-playbook/
 | [角色夹具坏了，三种角色的用例照样全绿](anti-patterns/role-fixture-silently-collapses-to-no-role.md) | 夹具 id 少一位，服务端解析身份抛错后兜底成「无角色」，三种角色渲染成同一个页面；每个角色只断言共有内容，所以整组一直全绿，直到一条断言第一次依赖角色才红。按角色分支的用例至少要一条「不同角色看到的不一样」的断言；用例开头先断言角色本身；id 用产品的生成函数造 |
 | [业务校验里用 `NODE_ENV === "test"` 放行夹具，在 E2E 生产构建下被常量折叠](anti-patterns/node-env-test-branch-folded-in-e2e-build.md) | 域名校验用 `process.env.NODE_ENV === "test"` 放行 `.example`，Vitest 全绿，`next build && next start` 的 Playwright E2E 把它常量折叠为 `false`，一举打挂 5 个 E2E shard；二次修又漏了全仓 135 处 `.test` 种子并误把真实 ICANN gTLD `.inc`/`.ltd` 拉黑。禁止业务校验按 `NODE_ENV` 分叉，先扫全仓 E2E 夹具后缀再用生产构建实跑 |
 | [共享包用 `readFileSync(new URL("./data.dat", import.meta.url))` 在 Next.js 服务端打包必炸 500](anti-patterns/new-url-import-meta-rewritten-by-nextjs-server-bundle.md) | 共享包直传 `new URL("./public_suffix_list.dat", import.meta.url)` 给 `readFileSync`，Node/Vitest/Worker 正常，Next.js 服务端打包改写成假 URL 导致接口 100% 返 500；直接删掉又触发 Worker AST 资产门空集哨兵退出码 2。保留静态 `new URL` 供资产门识别，先校验 `protocol === "file:"` 再 `fileURLToPath`，失败回退到祖先目录 `packages/shared/` 并在缓存前校验规则条数门槛 |
+| [盲信 IMAP SEARCH HEADER 精确匹配并取 `uids[0]`，别名张冠李戴且误判已发送](anti-patterns/imap-custom-header-search-broad-match-takes-first-uid.md) | 企业邮局对自定义头 `SEARCH HEADER x-touch2-ref` 不做精确匹配，实测返回 `[11, 12]`；盲取升序第一个 `uids[0]` 把旧信改写后的 `Message-ID` 写给新信，导致对方回信永久归不上线程、`needs_verify` 误判已发送。`SEARCH` 只当粗筛，必须按 UID 降序分批拉头做客户端精确比对；缺头/截断/互异重复头不入缓存并保底 `unknown`，同时单封 `incomplete` 不得阻断整个邮箱的 INBOX 扫描 |
+| [正则字面量里的裸反引号卡死简易词法门禁扫描器](anti-patterns/regex-backtick-trips-lightweight-lexer-gate.md) | RFC 5322 `atext` 正则字面量中直接写裸反引号，本地单测/ESLint/tsc/构建全绿，但仓库轻量单遍词法扫描器（`tools/file-length`）不识别 JS 正则上下文，将其误判为未闭合模板字符串并卡死在 `tpl` 状态打挂 CI。正则字符类里反引号统一写成等价的 `\x60`，写完顺手跑仓库 `tools/*` 静态门禁 |
 
 ### Experiments — 对比实验
 
