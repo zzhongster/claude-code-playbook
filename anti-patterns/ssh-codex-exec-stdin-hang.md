@@ -31,7 +31,8 @@ ssh -n user@host '
    - `ssh -n` 将 ssh 自身的 stdin 重定向自 `/dev/null`，切断本地管道挂起；
    - `- < PROMPT.md` 让 `codex exec` 明确从远端文件读入 prompt 并在文件末尾立即收到 EOF，同时彻底规避 shell 引号转义问题；
 2. **复杂 prompt 先写本地文件再 `scp` 到远端**：不要用嵌套 `ssh '...'` 里的远程 heredoc 拼带英文撇号或反引号的长文本。
+3. **不要用 `codex exec resume` 续写代码文件**：`codex exec resume <thread-id>` 默认会退回 `sandbox: read-only`（2026-12-16 实测：开发会话在只读沙盒里把补丁逻辑全推演完甚至自报修好，实际磁盘零改动）。需要继续改文件时，直接新起一条显式带 `-s workspace-write` 的 `codex exec`（并在 prompt 里注明当前 commit/文件状态），或者只在明确需要只读复核时才用 `resume`。
 
 ## 判据
 
-任何自动化脚本里经 `ssh` 调 `codex exec` 时，核对两处：**`ssh` 是否带了 `-n`**、**prompt 是否走 `- < PROMPT.md` 文件重定向而非位置参数展开**。缺任一处都属于隐蔽挂起雷。
+任何自动化脚本里经 `ssh` 调 `codex exec` 时，核对三处：**`ssh` 是否带了 `-n`**（2026-12-16 忘加一次又静默挂了 15 分钟）、**prompt 是否走 `- < PROMPT.md` 文件重定向而非位置参数展开**、**需要写盘时是否显式走 `codex exec -s workspace-write` 而非会退回只读的 `resume`**。缺任一处都属于隐蔽挂起或空跑雷。
